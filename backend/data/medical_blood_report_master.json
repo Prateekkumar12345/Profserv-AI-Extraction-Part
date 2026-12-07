@@ -1,0 +1,749 @@
+[
+{
+  "_id": {
+    "$oid": "66f100000000000000000005"
+  },
+  "organization_id": {
+    "$oid": "66f100000000000000000001"
+  },
+  "promptId": "66f100000000000000000009",
+  "documentTypeCategory": "MEDICAL_BLOOD_REPORT",
+  "documentName": "Blood Report",
+  "fields": [
+    {
+      "fieldCode": "WBC_COUNT",
+      "fieldName": "Total Leukocyte Count",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "Total Leukocyte Count",
+        "TLC",
+        "WBC",
+        "WBC Count",
+        "Total WBC Count",
+        "White Blood Cell Count"
+      ],
+      "unit": {
+        "standardUnit": "10³/µL",
+        "acceptedUnits": [
+          "X 10³/uL",
+          "10³/uL",
+          "cells/µL",
+          "/µL"
+        ]
+      }
+    },
+    {
+      "fieldCode": "RBC_COUNT",
+      "fieldName": "Total Red Blood Cell Count",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "Total Red Blood Cell Count",
+        "RBC",
+        "RBC Count",
+        "Total RBC Count",
+        "Red Blood Cell Count"
+      ],
+      "unit": {
+        "standardUnit": "10¹²/L",
+        "acceptedUnits": [
+          "X10¹²/L",
+          "10^12/L",
+          "million cells/µL"
+        ]
+      }
+    },
+    {
+      "fieldCode": "HAEMOGLOBIN",
+      "fieldName": "Haemoglobin",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "Hb",
+        "Hemoglobin",
+        "Haemoglobin",
+        "HGB"
+      ],
+      "unit": {
+        "standardUnit": "g/dL",
+        "acceptedUnits": [
+          "g/dL",
+          "g/dl",
+          "gm/dL"
+        ]
+      }
+    },
+    {
+      "fieldCode": "HAEMATOCRIT",
+      "fieldName": "Haematocrit",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "HCT",
+        "Haematocrit",
+        "Hematocrit",
+        "PCV",
+        "Packed Cell Volume"
+      ],
+      "unit": {
+        "standardUnit": "%",
+        "acceptedUnits": [
+          "%"
+        ]
+      }
+    },
+    {
+      "fieldCode": "MCV",
+      "fieldName": "Mean Corpuscular Volume",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "Mean Corpuscular Volume (MCV)",
+        "MCV"
+      ],
+      "unit": {
+        "standardUnit": "fL",
+        "acceptedUnits": [
+          "fl",
+          "fL"
+        ]
+      }
+    },
+    {
+      "fieldCode": "MCH",
+      "fieldName": "Mean Corpuscular Hemoglobin",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "Mean Corpuscular Hemoglobin (MCH)",
+        "MCH"
+      ],
+      "unit": {
+        "standardUnit": "pg",
+        "acceptedUnits": [
+          "pg"
+        ]
+      }
+    },
+    {
+      "fieldCode": "MCHC",
+      "fieldName": "Mean Corpuscular Hemoglobin Concentration",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "MCHC"
+      ],
+      "unit": {
+        "standardUnit": "g/dL",
+        "acceptedUnits": [
+          "g/dL",
+          "g/dl"
+        ]
+      }
+    },
+    {
+      "fieldCode": "PLATELET_COUNT",
+      "fieldName": "Platelet Count",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "Platelet Count",
+        "Platelets"
+      ],
+      "unit": {
+        "standardUnit": "10³/µL",
+        "acceptedUnits": [
+          "X 10³/uL",
+          "10³/uL",
+          "cells/µL"
+        ]
+      }
+    },
+    {
+      "fieldCode": "NEUTROPHILS",
+      "fieldName": "Neutrophils",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "Neutrophils",
+        "Polymorphs",
+        "PMN"
+      ],
+      "unit": {
+        "standardUnit": "%",
+        "acceptedUnits": [
+          "%"
+        ]
+      }
+    },
+    {
+      "fieldCode": "LYMPHOCYTES",
+      "fieldName": "Lymphocytes",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "Lymphocytes"
+      ],
+      "unit": {
+        "standardUnit": "%",
+        "acceptedUnits": [
+          "%"
+        ]
+      }
+    },
+    {
+      "fieldCode": "MONOCYTES",
+      "fieldName": "Monocytes",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "Monocytes"
+      ],
+      "unit": {
+        "standardUnit": "%",
+        "acceptedUnits": [
+          "%"
+        ]
+      }
+    },
+    {
+      "fieldCode": "EOSINOPHILS",
+      "fieldName": "Eosinophils",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "Eosinophils"
+      ],
+      "unit": {
+        "standardUnit": "%",
+        "acceptedUnits": [
+          "%"
+        ]
+      }
+    },
+    {
+      "fieldCode": "BASOPHILS",
+      "fieldName": "Basophils",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "Basophils"
+      ],
+      "unit": {
+        "standardUnit": "%",
+        "acceptedUnits": [
+          "%"
+        ]
+      }
+    },
+    {
+      "fieldCode": "T3_TOTAL",
+      "fieldName": "Total T3",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "T3 - Total",
+        "Total T3",
+        "T3"
+      ],
+      "unit": {
+        "standardUnit": "ng/mL",
+        "acceptedUnits": [
+          "ng/ml",
+          "ng/mL"
+        ]
+      }
+    },
+    {
+      "fieldCode": "T4_TOTAL",
+      "fieldName": "Total T4",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "T4 -Total",
+        "T4 - Total",
+        "Total T4",
+        "T4"
+      ],
+      "unit": {
+        "standardUnit": "µg/dL",
+        "acceptedUnits": [
+          "ug/dL",
+          "µg/dl",
+          "mcg/dL"
+        ]
+      }
+    },
+    {
+      "fieldCode": "TSH",
+      "fieldName": "Thyroid Stimulating Hormone",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "Thyroid stimulating hormone (TSH)",
+        "TSH",
+        "Thyroid Stimulating Hormone"
+      ],
+      "unit": {
+        "standardUnit": "µIU/mL",
+        "acceptedUnits": [
+          "uIU/mL",
+          "µIU/ml",
+          "mIU/L"
+        ]
+      }
+    },
+    {
+      "fieldCode": "VITAMIN_B12",
+      "fieldName": "Vitamin B12",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "Vitamin B12",
+        "B12"
+      ],
+      "unit": {
+        "standardUnit": "pg/mL",
+        "acceptedUnits": [
+          "pg/ml",
+          "pg/mL"
+        ]
+      }
+    },
+    {
+      "fieldCode": "RANDOM_BLOOD_GLUCOSE",
+      "fieldName": "Random Blood Glucose",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "Random Blood Glucose",
+        "RBS",
+        "Random Blood Sugar"
+      ],
+      "unit": {
+        "standardUnit": "mg/dL",
+        "acceptedUnits": [
+          "mg/dl",
+          "mg/dL"
+        ]
+      }
+    },
+    {
+      "fieldCode": "TOTAL_CHOLESTEROL",
+      "fieldName": "Total Cholesterol",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "S.Total Cholesterol",
+        "Total Cholesterol",
+        "Serum Total Cholesterol"
+      ],
+      "unit": {
+        "standardUnit": "mg/dL",
+        "acceptedUnits": [
+          "mg/dl",
+          "mg/dL"
+        ]
+      }
+    },
+    {
+      "fieldCode": "TRIGLYCERIDES",
+      "fieldName": "Triglycerides",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "S.Triglycerides",
+        "Triglycerides",
+        "Serum Triglycerides"
+      ],
+      "unit": {
+        "standardUnit": "mg/dL",
+        "acceptedUnits": [
+          "mg/dl",
+          "mg/dL"
+        ]
+      }
+    },
+    {
+      "fieldCode": "HDL",
+      "fieldName": "HDL Cholesterol",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "S.HDL",
+        "HDL",
+        "HDL Cholesterol",
+        "High Density Lipoprotein"
+      ],
+      "unit": {
+        "standardUnit": "mg/dL",
+        "acceptedUnits": [
+          "mg/dl",
+          "mg/dL"
+        ]
+      }
+    },
+    {
+      "fieldCode": "VLDL",
+      "fieldName": "VLDL Cholesterol",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "VLDL",
+        "VLDL Cholesterol",
+        "Very Low Density Lipoprotein"
+      ],
+      "unit": {
+        "standardUnit": "mg/dL",
+        "acceptedUnits": [
+          "mg/dl",
+          "mg/dL"
+        ]
+      }
+    },
+    {
+      "fieldCode": "LDL",
+      "fieldName": "LDL Cholesterol",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "S.LDL",
+        "LDL",
+        "LDL Cholesterol",
+        "Low Density Lipoprotein"
+      ],
+      "unit": {
+        "standardUnit": "mg/dL",
+        "acceptedUnits": [
+          "mg/dl",
+          "mg/dL"
+        ]
+      }
+    },
+    {
+      "fieldCode": "TOTAL_CHOL_HDL_RATIO",
+      "fieldName": "Total Cholesterol / HDL Ratio",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "T.Chol/HDL",
+        "Total Cholesterol/HDL",
+        "Cholesterol HDL Ratio"
+      ],
+      "unit": {
+        "standardUnit": "ratio",
+        "acceptedUnits": [
+          "ratio"
+        ]
+      }
+    },
+    {
+      "fieldCode": "LDL_HDL_RATIO",
+      "fieldName": "LDL / HDL Ratio",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "LDL/HDL",
+        "LDL HDL Ratio"
+      ],
+      "unit": {
+        "standardUnit": "ratio",
+        "acceptedUnits": [
+          "ratio"
+        ]
+      }
+    },
+    {
+      "fieldCode": "VITAMIN_D3",
+      "fieldName": "Vitamin D3",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "Vitamin - D3",
+        "Vitamin D3",
+        "25-OH Vitamin D",
+        "25 Hydroxy Vitamin D"
+      ],
+      "unit": {
+        "standardUnit": "ng/mL",
+        "acceptedUnits": [
+          "ng/ml",
+          "ng/mL"
+        ]
+      }
+    },
+    {
+      "fieldCode": "BILIRUBIN_TOTAL",
+      "fieldName": "Total Bilirubin",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "S. Bilirubin T",
+        "Total Bilirubin",
+        "Bilirubin Total",
+        "Serum Bilirubin Total"
+      ],
+      "unit": {
+        "standardUnit": "mg/dL",
+        "acceptedUnits": [
+          "mg/dl",
+          "mg/dL"
+        ]
+      }
+    },
+    {
+      "fieldCode": "BILIRUBIN_DIRECT",
+      "fieldName": "Direct Bilirubin",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "S. Bilirubin D",
+        "Direct Bilirubin",
+        "Bilirubin Direct"
+      ],
+      "unit": {
+        "standardUnit": "mg/dL",
+        "acceptedUnits": [
+          "mg/dl",
+          "mg/dL"
+        ]
+      }
+    },
+    {
+      "fieldCode": "TOTAL_PROTEIN",
+      "fieldName": "Total Protein",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "S.Total Protein",
+        "Total Protein",
+        "Serum Total Protein"
+      ],
+      "unit": {
+        "standardUnit": "g/dL",
+        "acceptedUnits": [
+          "gm/dL",
+          "g/dl"
+        ]
+      }
+    },
+    {
+      "fieldCode": "ALBUMIN",
+      "fieldName": "Albumin",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "S.Albumin",
+        "Albumin",
+        "Serum Albumin"
+      ],
+      "unit": {
+        "standardUnit": "g/dL",
+        "acceptedUnits": [
+          "gm/dL",
+          "g/dl"
+        ]
+      }
+    },
+    {
+      "fieldCode": "GLOBULIN",
+      "fieldName": "Globulin",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "Globulin"
+      ],
+      "unit": {
+        "standardUnit": "g/dL",
+        "acceptedUnits": [
+          "gm/dL",
+          "g/dl"
+        ]
+      }
+    },
+    {
+      "fieldCode": "AG_RATIO",
+      "fieldName": "A/G Ratio",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "A/G Ratio",
+        "AG Ratio",
+        "Albumin Globulin Ratio"
+      ],
+      "unit": {
+        "standardUnit": "ratio",
+        "acceptedUnits": [
+          "ratio"
+        ]
+      }
+    },
+    {
+      "fieldCode": "SGOT_AST",
+      "fieldName": "SGOT / AST",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "SGOT/AST",
+        "AST",
+        "SGOT",
+        "Aspartate Aminotransferase"
+      ],
+      "unit": {
+        "standardUnit": "U/L",
+        "acceptedUnits": [
+          "U/l",
+          "IU/L"
+        ]
+      }
+    },
+    {
+      "fieldCode": "SGPT_ALT",
+      "fieldName": "SGPT / ALT",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "SGPT /ALT",
+        "SGPT/ALT",
+        "ALT",
+        "SGPT",
+        "Alanine Aminotransferase"
+      ],
+      "unit": {
+        "standardUnit": "U/L",
+        "acceptedUnits": [
+          "U/l",
+          "IU/L"
+        ]
+      }
+    },
+    {
+      "fieldCode": "ALKALINE_PHOSPHATASE",
+      "fieldName": "Alkaline Phosphatase",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "S.Alkaline Phosphatase",
+        "Alkaline Phosphatase",
+        "ALP"
+      ],
+      "unit": {
+        "standardUnit": "U/L",
+        "acceptedUnits": [
+          "U/l",
+          "IU/L"
+        ]
+      }
+    },
+    {
+      "fieldCode": "CALCIUM",
+      "fieldName": "Calcium",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "S. Calcium",
+        "Calcium",
+        "Serum Calcium"
+      ],
+      "unit": {
+        "standardUnit": "mg/dL",
+        "acceptedUnits": [
+          "mg/dl",
+          "mg/dL"
+        ]
+      }
+    },
+    {
+      "fieldCode": "BLOOD_UREA",
+      "fieldName": "Blood Urea",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "Blood Urea"
+      ],
+      "unit": {
+        "standardUnit": "mg/dL",
+        "acceptedUnits": [
+          "mg/dl",
+          "mg/dL"
+        ]
+      }
+    },
+    {
+      "fieldCode": "CREATININE",
+      "fieldName": "Creatinine",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "S.Creatinine",
+        "Creatinine",
+        "Serum Creatinine"
+      ],
+      "unit": {
+        "standardUnit": "mg/dL",
+        "acceptedUnits": [
+          "mg/dl",
+          "mg/dL"
+        ]
+      }
+    },
+    {
+      "fieldCode": "HOSPITAL_NAME",
+      "fieldName": "Hospital / Laboratory Name",
+      "dataType": "STRING",
+      "recognizedNames": [
+        "Hospital Name",
+        "Hospital",
+        "Laboratory Name",
+        "Lab Name",
+        "Diagnostic Centre",
+        "Diagnostic Center",
+        "ONE STOP DIAGNOSTIC CENTRE",
+        "Unipath",
+        "Unipath Healthcare",
+        "Unipath Healthcare Pvt. Ltd."
+      ]
+    },
+    {
+      "fieldCode": "HB_A1C",
+      "fieldName": "Hemoglobin A1c",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "HbA1c/GHB",
+        "Hemoglobin A1c",
+        "HB_A1C"
+      ],
+      "unit": {
+        "standardUnit": "%",
+        "acceptedUnits": []
+      }
+    },
+    {
+      "fieldCode": "ESTIMATED_AVERAGE_GLUCOSE",
+      "fieldName": "Estimated Average Glucose",
+      "dataType": "NUMBER",
+      "recognizedNames": [
+        "estimated Average Glucose (eAG)",
+        "eAG",
+        "Estimated Average Glucose",
+        "ESTIMATED_AVERAGE_GLUCOSE"
+      ],
+      "unit": {
+        "standardUnit": "mg/dL",
+        "acceptedUnits": []
+      }
+    }
+  ],
+  "additionalExtractionHints": {
+    "investigationHeadingHints": [
+      "Investigation",
+      "Investigations",
+      "Test",
+      "Test Name",
+      "Parameter",
+      "Parameters",
+      "Analyte",
+      "Examination",
+      "Observations"
+    ],
+    "resultHeadingHints": [
+      "Result",
+      "Results",
+      "Value",
+      "Observed Value",
+      "Reported Value",
+      "Reading",
+      "Measured Value"
+    ],
+    "referenceRangeHeadingHints": [
+      "Reference Range",
+      "Reference Interval",
+      "Reference Values",
+      "Biological Reference Interval",
+      "Normal Range",
+      "Normal Reference Range",
+      "Interpretation",
+      "Desirable Level",
+      "Expected Range",
+      "Range"
+    ]
+  },
+  "isActive": true,
+  "isDeleted": false,
+  "createdBy": {
+    "$oid": "66f100000000000000000002"
+  },
+  "createdAt": {
+    "$date": "2026-11-20T10:00:00.000Z"
+  },
+  "updatedBy": {
+    "$oid": "66f100000000000000000002"
+  },
+  "updatedAt": {
+    "$date": "2026-12-01T12:24:06.931Z"
+  }
+}
+]
