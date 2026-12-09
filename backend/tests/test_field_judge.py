@@ -158,7 +158,9 @@ def test_judge_keeps_page_conflicts_invalid() -> None:
 
     assert fields[0]["validation"]["current_status"] == "INVALID"
     assert fields[0]["confidence"] == 0.49
-    assert "another page" in fields[0]["judge"]["reason"]
+    assert fields[0]["page_conflict"] is True
+    assert fields[0]["judge"]["decision"] == "ACCEPT"
+    assert fields[0]["judge"]["reason"] == "Printed row matches."
 
 
 def test_judge_gets_one_call_per_page_with_only_that_pages_fields() -> None:
@@ -261,6 +263,7 @@ def _client_with_responses(monkeypatch, contents: list[str]):
             openrouter_timeout_seconds=10,
             openrouter_model="google/gemma-4-31b-it",
             judge_model="judge/test-model",
+            judge_reasoning_effort="low",
             judge_input_cost_per_million=0.06,
             judge_output_cost_per_million=1.96,
         ),
@@ -302,6 +305,7 @@ def test_openrouter_judge_uses_judge_model_and_records_usage(monkeypatch) -> Non
     assert [verdict["fieldCode"] for verdict in verdicts] == ["HAEMOGLOBIN"]
     request = fake_client.chat.completions.requests[0]
     assert request["model"] == "judge/test-model"
+    assert request["extra_body"]["reasoning"] == {"effort": "low"}
     parts = request["messages"][1]["content"]
     assert sum(part["type"] == "image_url" for part in parts) == 1
     assert any("Hemoglobin 13.2 g/dL" in part.get("text", "") for part in parts)

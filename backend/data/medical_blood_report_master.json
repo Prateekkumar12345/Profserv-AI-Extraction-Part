@@ -7,6 +7,7 @@
     "$oid": "66f100000000000000000001"
   },
   "promptId": "66f100000000000000000009",
+  "organization_name": "NutriAI",
   "documentTypeCategory": "MEDICAL_BLOOD_REPORT",
   "documentName": "Blood Report",
   "fields": [

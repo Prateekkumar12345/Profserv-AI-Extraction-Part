@@ -105,6 +105,16 @@ def validate_upload(
     return detected_type
 
 
+def ensure_within_page_limit(page_count: int) -> None:
+    """Reject documents longer than the configured maximum page count."""
+    if page_count > settings.max_document_pages:
+        raise IntakeError(
+            "TOO_MANY_PAGES",
+            f"This document has {page_count} pages. Documents may contain at "
+            f"most {settings.max_document_pages} pages, so it was not extracted.",
+        )
+
+
 def _validate_pdf(data: bytes) -> int:
     try:
         reader = PdfReader(io.BytesIO(data), strict=True)
@@ -113,6 +123,7 @@ def _validate_pdf(data: bytes) -> int:
                 "FILE_ENCRYPTED", "Password-protected PDFs are not supported."
             )
         page_count = len(reader.pages)
+        ensure_within_page_limit(page_count)
         root = reader.trailer["/Root"].get_object()
         if any(key in root for key in ("/OpenAction", "/AA")):
             raise IntakeError(
@@ -155,11 +166,6 @@ def _validate_pdf(data: bytes) -> int:
 
     if page_count < 1:
         raise IntakeError("FILE_CORRUPT", "The PDF contains no pages.")
-    if page_count > settings.max_document_pages:
-        raise IntakeError(
-            "TOO_MANY_PAGES",
-            f"Documents may contain at most {settings.max_document_pages} pages.",
-        )
     return page_count
 
 

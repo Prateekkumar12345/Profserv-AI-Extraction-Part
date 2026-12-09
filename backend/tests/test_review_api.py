@@ -677,8 +677,18 @@ def test_upload_stores_original_in_gridfs(monkeypatch) -> None:
     with TestClient(app) as client:
         database = client.app.state.database
         master_id = ObjectId()
-        organization_id = ObjectId("66f100000000000000000001")
-        entity_id = ObjectId("66f100000000000000000004")
+        organization_id = ObjectId()
+        entity_id = ObjectId()
+        database["Users"].insert_one(
+            {
+                "organization_id": organization_id,
+                "entity_type": "PATIENT",
+                "entity_id": entity_id,
+                "name": "GridFS Upload Test User",
+                "isActive": True,
+                "isDeleted": False,
+            }
+        )
         database.document_masters.insert_one(
             {
                 "_id": master_id,
@@ -753,3 +763,4 @@ def test_upload_stores_original_in_gridfs(monkeypatch) -> None:
                     missing_ok=True
                 )
             database.document_masters.delete_one({"_id": master_id})
+            database["Users"].delete_many({"organization_id": organization_id})

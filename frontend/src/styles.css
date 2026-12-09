@@ -341,6 +341,92 @@ h1 {
   white-space: nowrap;
 }
 
+.master-heading-actions,
+.master-create-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.master-create-note {
+  margin: 0 0 14px;
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: #3f6f69;
+  background: #edf5f2;
+  font-size: 12px;
+}
+
+.no-match-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 18px;
+  border: 1px solid #f0d9b5;
+  border-radius: 12px;
+  padding: 14px 18px;
+  background: #fff8ec;
+}
+
+.no-match-banner > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.no-match-banner strong {
+  color: #7a4a12;
+  font-size: 14px;
+}
+
+.no-match-banner > div span {
+  color: #8a6a3d;
+  font-size: 12px;
+}
+
+.no-match-banner .primary-button {
+  width: auto;
+  min-width: 190px;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 720px) {
+  .no-match-banner {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .no-match-banner .primary-button {
+    width: 100%;
+  }
+}
+
+.master-create-fields-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  color: #40545e;
+  font-size: 13px;
+}
+
+.master-create-fields-heading .outline-button {
+  height: 34px;
+}
+
+.master-create .master-create-fields {
+  max-height: none;
+  overflow: visible;
+}
+
+.master-create .master-save-actions .primary-button {
+  min-width: 140px;
+}
+
 .master-list-toolbar {
   display: flex;
   align-items: flex-end;
@@ -1643,36 +1729,11 @@ body {
   font-weight: 700;
 }
 
-.organization-input-row {
-  display: flex;
-  gap: 9px;
-}
-
-.organization-input-row input {
+.organization-form select {
   min-width: 0;
+  width: 100%;
   height: 42px;
   font-size: 13px;
-}
-
-.organization-apply-button {
-  min-width: 84px;
-  border: 0;
-  border-radius: 9px;
-  padding: 0 16px;
-  color: #fff;
-  background: var(--teal);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.organization-apply-button:hover:not(:disabled) {
-  background: var(--teal-dark);
-}
-
-.organization-apply-button:disabled {
-  cursor: default;
-  color: #47776f;
-  background: #e6f3ef;
 }
 
 .organization-help,
@@ -1858,6 +1919,31 @@ select {
 
 .form-row {
   gap: 14px;
+}
+
+.username-textarea {
+  display: block;
+  width: 100%;
+  height: 44px;
+  border: 1px solid #dfe6e9;
+  border-radius: 9px;
+  outline: none;
+  padding: 12px;
+  color: #344852;
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  resize: none;
+}
+
+.username-textarea:focus {
+  border-color: #69aaa2;
+  box-shadow: 0 0 0 3px #087f7514;
+}
+
+.username-textarea::placeholder {
+  color: #aab4b9;
 }
 
 .primary-button,
@@ -2289,4 +2375,77 @@ select {
   .row-actions {
     grid-column: 1 / -1;
   }
+}
+
+/* Review list: consistent side padding so highlighted rows sit inside the grid */
+.results-header,
+.result-row {
+  padding-right: 12px;
+  padding-left: 12px;
+}
+
+/* Out-of-range result: the row sits inside a red box; no fill, no red text */
+.result-row.result-row-out-of-range {
+  margin-block: 3px;
+  border: 1.5px solid #d64545;
+  border-radius: 6px;
+  background: transparent;
+}
+
+.range-flag {
+  display: inline-block;
+  margin-left: 8px;
+  border: 1px solid #d64545;
+  border-radius: 4px;
+  padding: 0 6px;
+  color: #c23b3b;
+  background: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  line-height: 16px;
+  white-space: nowrap;
+  vertical-align: 1px;
+}
+
+/* AI-inferred name: the test name is not printed on the page, so cross-check it */
+.inferred-note,
+.result-row > div .inferred-note,
+.other-field-summary > div .inferred-note {
+  display: block;
+  margin-top: 4px;
+  border: 1px solid #ecd49a;
+  border-radius: 6px;
+  padding: 5px 8px;
+  color: #7a5a10;
+  background: #fff8e1;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+/* Notice above a master-field template that was pre-filled with AI suggestions */
+.suggestion-note {
+  margin: 0 0 10px;
+  border-radius: 6px;
+  padding: 7px 10px;
+  color: #3f6f69;
+  background: #edf5f2;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* Nothing could be read from the document: informational, not an alert */
+.no-match-banner.no-results-notice {
+  border-color: #cfdde3;
+  background: #f3f8fa;
+}
+
+.no-match-banner.no-results-notice strong {
+  color: #3d5560;
+}
+
+.no-match-banner.no-results-notice > div span {
+  color: #607780;
 }

@@ -34,6 +34,7 @@ class Settings:
         os.getenv("JUDGE_ENABLED", "true").lower() == "true"
     )
     judge_model: str = os.getenv("JUDGE_MODEL", "qwen/qwen3.8-27b")
+    judge_reasoning_effort: str = os.getenv("JUDGE_REASONING_EFFORT", "low")
     judge_input_cost_per_million: float = float(
         os.getenv("JUDGE_INPUT_COST_PER_MILLION", "0.06")
     )
@@ -53,7 +54,7 @@ class Settings:
     max_upload_size_bytes: int = int(
         os.getenv("MAX_UPLOAD_SIZE_MB", "20")
     ) * 1024 * 1024
-    max_document_pages: int = int(os.getenv("MAX_DOCUMENT_PAGES", "50"))
+    max_document_pages: int = int(os.getenv("MAX_DOCUMENT_PAGES", "75"))
     max_image_pixels: int = int(os.getenv("MAX_IMAGE_PIXELS", "40000000"))
     local_data_dir: Path = Path(
         os.getenv("LOCAL_DATA_DIR", str(BACKEND_ROOT / "local_data"))

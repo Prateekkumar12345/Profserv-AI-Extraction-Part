@@ -340,7 +340,7 @@ All limits are configuration values. The numbers below are starting points to tu
 | Declared type matches detected type | All | strict | `TYPE_MISMATCH` |
 | File opens and parses (not corrupt or truncated) | All | n/a | `FILE_CORRUPT` |
 | Not password-protected or encrypted | PDF, DOCX | reject | `FILE_ENCRYPTED` |
-| Maximum page count | PDF, DOCX (after conversion) | 50 pages | `TOO_MANY_PAGES` |
+| Maximum page count (checked first, before any other work, and again before extraction starts) | PDF, DOCX (after conversion) | 75 pages | `TOO_MANY_PAGES` |
 | Maximum image pixels (width × height) | PNG, JPEG | 40 megapixels | `IMAGE_TOO_LARGE` |
 | Single frame only | PNG (APNG) | reject animated | `UNSUPPORTED_IMAGE` |
 | ZIP safety: entries, total uncompressed size, compression ratio | DOCX | 5,000 entries, 200 MB, 100:1 | `DOCX_UNSAFE` |

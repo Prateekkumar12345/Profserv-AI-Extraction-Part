@@ -4,6 +4,8 @@ from typing import Any
 
 import pymupdf
 
+from app.services.reference_range import effective_value, field_is_out_of_range
+
 _RESULT_HEADERS = (
     "Observed Value",
     "Reported Value",
@@ -22,68 +24,10 @@ _REFERENCE_HEADERS = (
 )
 _MAX_MARKS_PER_FIELD = 3
 ANNOTATION_CACHE_VERSION = 4
-_NUMBER_PATTERN = r"[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
-_REFERENCE_RANGE_PATTERN = re.compile(
-    rf"(?P<lower>{_NUMBER_PATTERN})\s*(?:-|–|—|\bto\b)\s*"
-    rf"(?P<upper>{_NUMBER_PATTERN})",
-    re.IGNORECASE,
-)
-_REFERENCE_BOUND_PATTERN = re.compile(
-    rf"(?P<operator><=|>=|<|>)\s*(?P<bound>{_NUMBER_PATTERN})"
-)
-
-
-def _effective_value(field: dict[str, Any]) -> Any:
-    updated = (field.get("validation") or {}).get("updated_value") or {}
-    if updated.get("updated_value") is not None:
-        return updated["updated_value"]
-    return field.get("extracted_value")
-
-
-def _decimal_value(value: Any) -> Decimal | None:
-    if isinstance(value, bool) or value is None:
-        return None
-    if not isinstance(value, (str, int, float)):
-        return None
-    try:
-        decimal = Decimal(str(value).strip().replace(",", ""))
-    except InvalidOperation:
-        return None
-    return decimal if decimal.is_finite() else None
-
-
-def _is_outside_reference_range(value: Any, reference_text: Any) -> bool:
-    result = _decimal_value(value)
-    if result is None or not isinstance(reference_text, str):
-        return False
-
-    intervals: list[tuple[Decimal | None, Decimal | None, bool, bool]] = []
-    for match in _REFERENCE_BOUND_PATTERN.finditer(reference_text):
-        bound = Decimal(match.group("bound").replace(",", ""))
-        operator = match.group("operator")
-        if operator in {"<", "<="}:
-            intervals.append((None, bound, True, operator == "<="))
-        else:
-            intervals.append((bound, None, operator == ">=", True))
-
-    for match in _REFERENCE_RANGE_PATTERN.finditer(reference_text):
-        lower = Decimal(match.group("lower").replace(",", ""))
-        upper = Decimal(match.group("upper").replace(",", ""))
-        if lower <= upper:
-            intervals.append((lower, upper, True, True))
-
-    if not intervals:
-        return False
-
-    return not any(
-        (lower is None or result > lower or (lower_inclusive and result == lower))
-        and (upper is None or result < upper or (upper_inclusive and result == upper))
-        for lower, upper, lower_inclusive, upper_inclusive in intervals
-    )
 
 
 def _needles(field: dict[str, Any]) -> list[str]:
-    value = _effective_value(field)
+    value = effective_value(field)
     if value is None or isinstance(value, (dict, list, tuple)):
         return []
     text = re.sub(r"\s+", " ", str(value)).strip()
@@ -157,12 +101,7 @@ def annotate_ai_fields_bytes(
     marks = 0
     with pymupdf.open(stream=source_bytes, filetype="pdf") as document:
         for field in fields:
-            reference_interval = field.get(
-                "reference_interval", field.get("referenceInterval")
-            )
-            if not _is_outside_reference_range(
-                _effective_value(field), reference_interval
-            ):
+            if not field_is_out_of_range(field):
                 continue
             needles = _needles(field)
             if not needles:

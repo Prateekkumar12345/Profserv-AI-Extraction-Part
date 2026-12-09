@@ -19,11 +19,12 @@ from app.core.config import BACKEND_ROOT, settings
 from app.modules.intake.document_files import (
     IntakeError,
     PageImage,
+    ensure_within_page_limit,
     iter_document_pages,
 )
 from app.services.jobs import get_job, update_job
 from app.services.document_file_store import DocumentFileStore
-from app.services.judge import judge_extracted_fields
+from app.services.judge import judge_extracted_fields, mark_inferred_names
 from app.services.openrouter import ModelServiceError, OpenRouterClient
 
 logger = logging.getLogger(__name__)
@@ -35,9 +36,27 @@ def _normalized(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", text.casefold())
 
 
+_PLACEHOLDER_FIELD_CODES = {
+    "UNVERIFIED",
+    "UNVERIFIED_FIELD",
+    "UNKNOWN",
+    "NONE",
+    "NULL",
+    "NA",
+    "N_A",
+    "FIELD",
+    "FIELD_CODE",
+}
+
+
+def _code_from_text(text: Any) -> str:
+    return re.sub(r"[^A-Z0-9]+", "_", str(text or "").strip().upper()).strip("_")
+
+
 def _unverified_source_field_code(field_code: Any, field_name: Any) -> str:
-    source = field_code if isinstance(field_code, str) and field_code.strip() else field_name
-    code = re.sub(r"[^A-Z0-9]+", "_", str(source or "").strip().upper()).strip("_")
+    code = _code_from_text(field_code) if isinstance(field_code, str) else ""
+    if not code or code in _PLACEHOLDER_FIELD_CODES:
+        code = _code_from_text(field_name)
     return code or "UNVERIFIED_FIELD"
 
 
@@ -264,6 +283,13 @@ def _read_fields_by_code(fields: list[dict[str, Any]]) -> dict[str, dict[str, An
     result: dict[str, dict[str, Any]] = {}
     for field in fields:
         field_code = field.get("fieldCode")
+        if field.get("unverified") is True:
+            # The model sometimes returns a placeholder such as "unverified" as the
+            # code; derive one from the name so the fields do not overwrite each other.
+            field_code = _unverified_source_field_code(
+                field_code, field.get("fieldName")
+            )
+            field["fieldCode"] = field_code
         if isinstance(field_code, str) and field_code not in result:
             result[field_code] = field
     return result
@@ -638,6 +664,62 @@ def _source_label_matches(
     return False
 
 
+_MAX_SUGGESTIONS = 5
+_MAX_SUGGESTION_LENGTH = 60
+
+
+def _canonical_unit(unit: str) -> str:
+    """Unit spelling with common notation variants folded together.
+
+    Only used to confirm that a suggested unit is the same unit written
+    differently, never to convert between units.
+    """
+    text = _normalized_unit(unit)
+    text = re.sub(r"^mcg", "ug", text)
+    return re.sub(r"^gms?(?=[a-z0-9])", "g", text)
+
+
+def _clean_suggestions(
+    values: Any, existing: list[Any], key: Any, accept: Any = None
+) -> list[str]:
+    """Keep a few distinct, short suggestions that add something new."""
+    if not isinstance(values, list):
+        return []
+    seen = {key(item) for item in existing if isinstance(item, str) and key(item)}
+    cleaned: list[str] = []
+    for value in values:
+        if not isinstance(value, str):
+            continue
+        text = re.sub(r"\s+", " ", value).strip()
+        normalized = key(text)
+        if (
+            not text
+            or len(text) > _MAX_SUGGESTION_LENGTH
+            or "," in text
+            or not normalized
+            or normalized in seen
+            or (accept is not None and not accept(text))
+        ):
+            continue
+        seen.add(normalized)
+        cleaned.append(text)
+        if len(cleaned) == _MAX_SUGGESTIONS:
+            break
+    return cleaned
+
+
+def _label_in_source_text(labels: list[Any], source_text: Any) -> bool:
+    if not isinstance(source_text, str):
+        return False
+    normalized_source = _normalized(source_text)
+    return any(
+        isinstance(label, str)
+        and (normalized_label := _normalized(label))
+        and normalized_label in normalized_source
+        for label in labels
+    )
+
+
 def _value_supported_by_source(value: Any, source_text: str) -> bool:
     if value is None or not source_text.strip():
         return False
@@ -764,6 +846,7 @@ def _validate_field(
         "page_number": int(field.get("pageNumber", 1)),
         "confidence": confidence,
         "validation": {"current_status": status, "history": []},
+        "label_in_source": label_match,
     }
     reference_interval = field.get(
         "referenceInterval", field.get("reference_interval")
@@ -877,6 +960,23 @@ def _build_record_fields(
                     "page_number": page_number,
                     "confidence": field.get("confidence"),
                     "added_to_master": False,
+                    "label_in_source": _label_in_source_text(
+                        [field_name, *recognized_names], field.get("sourceText")
+                    ),
+                    "suggested_names": _clean_suggestions(
+                        field.get("suggestedNames"),
+                        [field_name, *recognized_names],
+                        _normalized,
+                    ),
+                    "suggested_units": _clean_suggestions(
+                        field.get("suggestedUnits"),
+                        [unit],
+                        lambda text: text,
+                        accept=lambda text: _canonical_unit(text)
+                        == _canonical_unit(unit),
+                    )
+                    if isinstance(unit, str) and unit.strip()
+                    else [],
                 }
                 if isinstance(reference_interval, str) and reference_interval.strip():
                     unknown["reference_interval"] = reference_interval.strip()
@@ -900,14 +1000,30 @@ def _build_record_fields(
             )
             master_code = master_field["fieldCode"]
             current = extracted.get(master_code)
-            if current is None or (
-                current["validation"]["current_status"] == "INVALID"
-                and record_field["validation"]["current_status"] == "VALID"
+            if current is None:
+                extracted[master_code] = record_field
+                continue
+
+            current_valid = current["validation"]["current_status"] == "VALID"
+            candidate_valid = record_field["validation"]["current_status"] == "VALID"
+            if candidate_valid and not current_valid and not current.get(
+                "page_conflict"
             ):
                 extracted[master_code] = record_field
-            elif current["extracted_value"] != record_field["extracted_value"]:
+            elif candidate_valid and (
+                current["extracted_value"] != record_field["extracted_value"]
+            ):
+                # Only two readings that each pass validation can conflict; a
+                # candidate that failed validation (for example a different test
+                # that shares a label word) must not override a good one.
                 current["validation"]["current_status"] = "INVALID"
                 current["page_conflict"] = True
+                current.setdefault("conflicting_values", []).append(
+                    {
+                        "page_number": record_field["page_number"],
+                        "value": record_field["extracted_value"],
+                    }
+                )
 
     extracted_fields = list(extracted.values())
     other_fields = _filter_duplicate_unverified_fields(
@@ -933,6 +1049,7 @@ def process_extraction_job(job_id: str, database: Database) -> None:
     update_job(database, job_id, status="running", error_message=None)
 
     try:
+        ensure_within_page_limit(int(job.get("page_count") or 0))
         if job.get("gridfs_id"):
             file_store = DocumentFileStore(database)
             stored = file_store.read(job["gridfs_id"])
@@ -1093,7 +1210,7 @@ def _process_extraction_file(
 
     document_details = _build_document_details(page_results)
     extracted_fields, others = _build_record_fields(page_results, master)
-    if settings.judge_enabled and extracted_fields:
+    if settings.judge_enabled and (extracted_fields or others):
         with OpenRouterClient(database) as judge_client:
             judge_extracted_fields(
                 judge_client,
@@ -1103,7 +1220,9 @@ def _process_extraction_file(
                 pages_count,
                 job["file_name"],
                 job_id,
+                other_fields=others,
             )
+    mark_inferred_names(extracted_fields, others)
     record_id = ObjectId()
     now = datetime.now(timezone.utc)
     file_store = DocumentFileStore(database) if job.get("gridfs_id") else None

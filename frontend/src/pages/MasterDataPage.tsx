@@ -1,20 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import MasterFieldEditor, {
+  DATA_TYPES,
+  commaSeparated,
+} from "../components/MasterFieldEditor";
+import type { MasterField } from "../components/MasterFieldEditor";
+import NewMasterForm from "../components/NewMasterForm";
 import { API_BASE_URL, apiRequest } from "../services/api";
+import {
+  acceptedUnitsPlaceholder,
+  hasSuggestions,
+  templateFromUnmatched,
+} from "../services/fieldSuggestions";
 
 type Master = {
   id: string;
   organization_id?: string;
   documentName: string;
   documentTypeCategory: string;
-};
-
-type MasterField = {
-  fieldCode: string;
-  fieldName: string;
-  dataType: string;
-  recognizedNames: string[];
-  unit?: { standardUnit: string; acceptedUnits: string[] } | null;
 };
 
 type MasterDetail = Master & {
@@ -33,41 +36,36 @@ type UnverifiedField = {
   field_value: string;
   data_type: string;
   recognized_names: string[];
+  suggested_names?: string[];
+  suggested_units?: string[];
   unit: string;
   page_number: number;
   file_name: string;
   file_type: string;
 };
 
-type MasterDataPageProps = {
-  organizationId: string;
-  refreshToken?: number;
+export type NewMasterRequest = {
+  id: number;
+  fields: MasterField[];
+  sourceName: string;
 };
 
-const DATA_TYPES = [
-  "STRING",
-  "NUMBER",
-  "BOOLEAN",
-  "DATE",
-  "DATETIME",
-  "ARRAY",
-  "OBJECT",
-];
+type MasterDataPageProps = {
+  organizationId: string;
+  organizationName?: string;
+  refreshToken?: number;
+  newMasterRequest?: NewMasterRequest | null;
+};
 
 function isObjectId(value: string) {
   return /^[a-f\d]{24}$/i.test(value);
 }
 
-function commaSeparated(value: string) {
-  return value
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
 export default function MasterDataPage({
   organizationId,
+  organizationName = "",
   refreshToken = 0,
+  newMasterRequest = null,
 }: MasterDataPageProps) {
   const rowCounter = useRef(0);
   const [activeMasterTab, setActiveMasterTab] = useState<
@@ -75,7 +73,10 @@ export default function MasterDataPage({
   >("schema");
   const [masters, setMasters] = useState<Master[]>([]);
   const [masterId, setMasterId] = useState("");
-  const [masterName, setMasterName] = useState("");
+  const [creatingMaster, setCreatingMaster] = useState(false);
+  const [newMasterDraft, setNewMasterDraft] =
+    useState<NewMasterRequest | null>(null);
+  const [newMasterFormKey, setNewMasterFormKey] = useState(0);
   const [fields, setFields] = useState<MasterFieldRow[]>([]);
   const [search, setSearch] = useState("");
   const [reviewerId, setReviewerId] = useState("");
@@ -136,7 +137,6 @@ export default function MasterDataPage({
 
   useEffect(() => {
     if (!masterId) {
-      setMasterName("");
       setFields([]);
       return;
     }
@@ -147,7 +147,6 @@ export default function MasterDataPage({
     apiRequest<MasterDetail>(`/masters/${encodeURIComponent(masterId)}`)
       .then((detail) => {
         if (!active) return;
-        setMasterName(detail.documentName ?? "");
         setFields((detail.fields ?? []).map((field) => makeRow(field)));
         setEditingFieldId(null);
       })
@@ -242,6 +241,30 @@ export default function MasterDataPage({
     );
   }
 
+  function openNewMaster(draft: NewMasterRequest | null) {
+    setNotice("");
+    setNewMasterDraft(draft);
+    setNewMasterFormKey((current) => current + 1);
+    setCreatingMaster(true);
+  }
+
+  useEffect(() => {
+    if (newMasterRequest) openNewMaster(newMasterRequest);
+  }, [newMasterRequest]);
+
+  function handleMasterCreated(created: Master) {
+    setMasters((current) =>
+      [...current, created].sort((a, b) =>
+        a.documentName.localeCompare(b.documentName),
+      ),
+    );
+    setMasterId(created.id);
+    setSearch("");
+    setError("");
+    setNotice(`Master "${created.documentName}" created.`);
+    setCreatingMaster(false);
+  }
+
   function addField() {
     const field = makeRow({
       fieldCode: "",
@@ -270,13 +293,11 @@ export default function MasterDataPage({
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            document_name: masterName,
             fields: fields.map(({ rowId: _rowId, ...field }) => field),
             updated_by: reviewerId,
           }),
         },
       );
-      setMasterName(saved.documentName ?? "");
       setFields((saved.fields ?? []).map((field) => makeRow(field)));
       setNotice("Master data saved.");
     } catch (requestError) {
@@ -299,12 +320,13 @@ export default function MasterDataPage({
       dataType: DATA_TYPES.includes(field.data_type)
         ? field.data_type
         : "STRING",
-      recognizedNames: field.recognized_names?.length
-        ? field.recognized_names
-        : [field.field_name],
-      unit: field.unit
-        ? { standardUnit: field.unit, acceptedUnits: [] }
-        : null,
+      ...templateFromUnmatched({
+        fieldName: field.field_name,
+        recognizedNames: field.recognized_names,
+        suggestedNames: field.suggested_names,
+        unit: field.unit,
+        suggestedUnits: field.suggested_units,
+      }),
     });
   }
 
@@ -374,11 +396,43 @@ export default function MasterDataPage({
             Manage the fields used to identify and extract document results.
           </p>
         </div>
-        {masterId && (
-          <span className="count-pill">{fields.length} fields</span>
+        {!creatingMaster && (
+          <div className="master-heading-actions">
+            {masterId && (
+              <span className="count-pill">{fields.length} fields</span>
+            )}
+            <button
+              className="outline-button"
+              type="button"
+              onClick={() => openNewMaster(null)}
+            >
+              + New master
+            </button>
+          </div>
         )}
       </section>
 
+      {creatingMaster && (
+        <section className="panel master-data-panel">
+          <NewMasterForm
+            key={newMasterFormKey}
+            initialFields={newMasterDraft?.fields}
+            prefillNote={
+              newMasterDraft?.fields.length
+                ? `Pre-filled with ${newMasterDraft.fields.length} field${newMasterDraft.fields.length === 1 ? "" : "s"} found in ${newMasterDraft.sourceName}. Review and remove anything you don't need.`
+                : undefined
+            }
+            organizationId={organizationId}
+            organizationName={organizationName}
+            createdBy={reviewerId}
+            onCreatedByChange={setReviewerId}
+            onCreated={handleMasterCreated}
+            onCancel={() => setCreatingMaster(false)}
+          />
+        </section>
+      )}
+
+      <div style={{ display: creatingMaster ? "none" : undefined }}>
       <nav className="master-tabs" aria-label="Master data sections">
         <button
           type="button"
@@ -432,14 +486,6 @@ export default function MasterDataPage({
                 </option>
               ))}
             </select>
-          </label>
-          <label>
-            Document name
-            <input
-              value={masterName}
-              onChange={(event) => setMasterName(event.currentTarget.value)}
-              disabled={!masterId || loading}
-            />
           </label>
           <label>
             Updated by user ID
@@ -496,108 +542,16 @@ export default function MasterDataPage({
                     </button>
                   </div>
                   {isEditing && (
-                    <div className="master-field-form">
-                      <label>
-                        Field name
-                        <input
-                          value={field.fieldName}
-                          onChange={(event) =>
-                            updateField(field.rowId, {
-                              fieldName: event.currentTarget.value,
-                            })
-                          }
-                        />
-                      </label>
-                      <label>
-                        Field code
-                        <input
-                          value={field.fieldCode}
-                          onChange={(event) =>
-                            updateField(field.rowId, {
-                              fieldCode: event.currentTarget.value,
-                            })
-                          }
-                        />
-                      </label>
-                      <label>
-                        Data type
-                        <select
-                          value={field.dataType}
-                          onChange={(event) =>
-                            updateField(field.rowId, {
-                              dataType: event.currentTarget.value,
-                            })
-                          }
-                        >
-                          {DATA_TYPES.map((dataType) => (
-                            <option key={dataType} value={dataType}>
-                              {dataType}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="master-form-wide">
-                        Recognized names
-                        <input
-                          value={field.recognizedNames.join(", ")}
-                          onChange={(event) =>
-                            updateField(field.rowId, {
-                              recognizedNames: commaSeparated(
-                                event.currentTarget.value,
-                              ),
-                            })
-                          }
-                        />
-                      </label>
-                      <label>
-                        Standard unit
-                        <input
-                          value={field.unit?.standardUnit ?? ""}
-                          onChange={(event) => {
-                            const standardUnit = event.currentTarget.value;
-                            const acceptedUnits =
-                              field.unit?.acceptedUnits ?? [];
-                            updateField(field.rowId, {
-                              unit:
-                                standardUnit || acceptedUnits.length
-                                  ? { standardUnit, acceptedUnits }
-                                  : null,
-                            });
-                          }}
-                        />
-                      </label>
-                      <label>
-                        Accepted units
-                        <input
-                          value={field.unit?.acceptedUnits.join(", ") ?? ""}
-                          onChange={(event) => {
-                            const acceptedUnits = commaSeparated(
-                              event.currentTarget.value,
-                            );
-                            const standardUnit =
-                              field.unit?.standardUnit ?? "";
-                            updateField(field.rowId, {
-                              unit:
-                                standardUnit || acceptedUnits.length
-                                  ? { standardUnit, acceptedUnits }
-                                  : null,
-                            });
-                          }}
-                        />
-                      </label>
-                      <button
-                        className="text-button muted-button master-remove-button"
-                        type="button"
-                        onClick={() => {
-                          setFields((current) =>
-                            current.filter((item) => item.rowId !== field.rowId),
-                          );
-                          setEditingFieldId(null);
-                        }}
-                      >
-                        Remove field
-                      </button>
-                    </div>
+                    <MasterFieldEditor
+                      field={field}
+                      onChange={(patch) => updateField(field.rowId, patch)}
+                      onRemove={() => {
+                        setFields((current) =>
+                          current.filter((item) => item.rowId !== field.rowId),
+                        );
+                        setEditingFieldId(null);
+                      }}
+                    />
                   )}
                 </article>
               );
@@ -729,6 +683,16 @@ export default function MasterDataPage({
                 <p className="master-unverified-value">
                   Extracted value: <strong>{selectedUnverified.field_value || "—"}</strong>
                 </p>
+                {hasSuggestions({
+                  suggestedNames: selectedUnverified.suggested_names,
+                  suggestedUnits: selectedUnverified.suggested_units,
+                }) && (
+                  <p className="suggestion-note">
+                    Recognized names include AI suggestions. Suggested accepted
+                    units appear as grey placeholders: type them to use them.
+                    Review before adding.
+                  </p>
+                )}
                 <div className="unverified-template">
                   <label>
                     Field code
@@ -775,6 +739,7 @@ export default function MasterDataPage({
                   <label className="template-wide">
                     Recognized names
                     <input
+                      placeholder="Comma-separated names, e.g. Serum Iron, Iron"
                       value={unverifiedDraft.recognizedNames.join(", ")}
                       onChange={(event) =>
                         setUnverifiedDraft((current) => ({
@@ -809,6 +774,7 @@ export default function MasterDataPage({
                   <label>
                     Accepted units
                     <input
+                      placeholder={acceptedUnitsPlaceholder(selectedUnverified.suggested_units)}
                       value={unverifiedDraft.unit?.acceptedUnits.join(", ") ?? ""}
                       onChange={(event) => {
                         const acceptedUnits = commaSeparated(
@@ -842,6 +808,7 @@ export default function MasterDataPage({
           )}
         </div>
       </section>
+      </div>
     </div>
   );
 }

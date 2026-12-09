@@ -2,6 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 
 import { API_BASE_URL, apiRequest } from "../services/api";
+import {
+  acceptedUnitsPlaceholder,
+  hasSuggestions,
+  templateFromUnmatched,
+} from "../services/fieldSuggestions";
 
 type Master = {
   id: string;
@@ -24,9 +29,12 @@ type OtherDocumentField = {
   field_value: string;
   data_type?: string;
   recognized_names?: string[];
+  suggested_names?: string[];
+  suggested_units?: string[];
   unit?: string;
   page_number?: number;
   added_to_master?: boolean;
+  name_inferred?: boolean;
 };
 
 type ExtractionJob = {
@@ -50,6 +58,11 @@ type ExtractedField = {
   reference_interval?: string;
   page_number?: number;
   confidence?: number;
+  out_of_range?: boolean;
+  range_direction?: "HIGH" | "LOW" | null;
+  name_inferred?: boolean;
+  page_conflict?: boolean;
+  conflicting_values?: Array<{ page_number: number; value: unknown }>;
   judge?: {
     status: "JUDGED" | "UNAVAILABLE";
     model?: string;
@@ -176,25 +189,47 @@ function initialUnverifiedDrafts(
       fieldCode: sourceCode,
       fieldName: other.field_name,
       dataType: other.data_type ?? "STRING",
-      recognizedNames: other.recognized_names?.length
-        ? other.recognized_names
-        : [other.field_name],
-      unit: other.unit
-        ? { standardUnit: other.unit, acceptedUnits: [] }
-        : null,
+      ...templateFromUnmatched({
+        fieldName: other.field_name,
+        recognizedNames: other.recognized_names,
+        suggestedNames: other.suggested_names,
+        unit: other.unit,
+        suggestedUnits: other.suggested_units,
+      }),
     };
   }
   return drafts;
 }
 
+function InferredNameNote({ unmatched }: { unmatched?: boolean }) {
+  return (
+    <span className="inferred-note" role="note">
+      {unmatched
+        ? "⚠ AI-inferred name: it isn't printed next to this result. The AI worked it out from other text or the master list. Cross-check the document."
+        : "⚠ AI-inferred name: it isn't printed on the page. The AI matched this value from its unit, the reference-range wording and the master list. Cross-check the document."}
+    </span>
+  );
+}
+
+function hasMatchedMasterResult(record: ExtractionRecord) {
+  return record.extracted_field.some(
+    (field) =>
+      field.data_type !== "STRING" ||
+      Boolean(field.unit) ||
+      Boolean(field.reference_interval),
+  );
+}
+
 type HomePageProps = {
   organizationId: string;
   onMasterUpdated?: () => void;
+  onCreateMaster?: (fields: MasterFieldDraft[], sourceName: string) => void;
 };
 
 export default function HomePage({
   organizationId,
   onMasterUpdated,
+  onCreateMaster,
 }: HomePageProps) {
   const [masters, setMasters] = useState<Master[]>([]);
   const [jobs, setJobs] = useState<ExtractionJob[]>([]);
@@ -203,7 +238,11 @@ export default function HomePage({
     null,
   );
   const [usage, setUsage] = useState(EMPTY_USAGE);
-  const [entityId, setEntityId] = useState("");
+  const [limits, setLimits] = useState<{
+    max_upload_mb: number;
+    max_document_pages: number;
+  } | null>(null);
+  const [userName, setUserName] = useState("");
   const [entityType, setEntityType] = useState("PATIENT");
   const [masterId, setMasterId] = useState("");
   const [reviewerId, setReviewerId] = useState("");
@@ -259,6 +298,13 @@ export default function HomePage({
     setSelectedRecord(null);
   }, [organizationId]);
 
+  useEffect(() => {
+    apiRequest<{ max_upload_mb: number; max_document_pages: number }>("/limits")
+      .then(setLimits)
+      .catch(() => setLimits(null));
+  }, []);
+
+
   const activeJobs = useMemo(
     () => jobs.filter((job) => job.status === "queued" || job.status === "running"),
     [jobs],
@@ -273,10 +319,12 @@ export default function HomePage({
       setError("Choose a PDF, DOCX, PNG, or JPEG file to upload.");
       return;
     }
-    if (!isObjectId(organizationId) || !isObjectId(entityId)) {
-      setError(
-        "Set a valid organization in the workspace bar and enter a valid entity ID.",
-      );
+    if (!isObjectId(organizationId)) {
+      setError("Select an organization in the workspace bar.");
+      return;
+    }
+    if (!userName.trim()) {
+      setError("Enter a username.");
       return;
     }
 
@@ -284,7 +332,7 @@ export default function HomePage({
     body.append("file", file);
     body.append("organization_id", organizationId);
     body.append("entity_type", entityType);
-    body.append("entity_id", entityId);
+    body.append("user_name", userName.trim());
     body.append("master_id", masterId);
 
     setBusy(true);
@@ -448,13 +496,16 @@ export default function HomePage({
     }
   }
 
-  const isPdf =
-    selectedRecord?.document_file.file_type === "application/pdf" ||
-    selectedRecord?.document_file.file_name.toLowerCase().endsWith(".pdf");
   const previewUrl = selectedRecord
-    ? `${API_BASE_URL.replace(/\/$/, "")}/api/v1/extractions/${selectedRecord._id}/${isPdf ? "annotated-pdf" : "file"}?organization_id=${encodeURIComponent(organizationId)}`
+    ? `${API_BASE_URL.replace(/\/$/, "")}/api/v1/extractions/${selectedRecord._id}/file?organization_id=${encodeURIComponent(organizationId)}`
     : "";
   const isImage = selectedRecord?.document_file.file_type.startsWith("image/");
+  const selectedMasterName =
+    masters.find((master) => master.id === selectedRecord?.master_id)
+      ?.documentName ?? "";
+  const unmatchedDrafts = selectedRecord
+    ? Object.values(initialUnverifiedDrafts(selectedRecord.others ?? []))
+    : [];
 
   return (
     <div className="dashboard-page">
@@ -576,7 +627,10 @@ export default function HomePage({
                 ↑
               </span>
               <strong>{file ? file.name : "Choose a report to upload"}</strong>
-              <span>PDF, DOCX, PNG or JPEG · up to 20 MB</span>
+              <span>
+                PDF, DOCX, PNG or JPEG · up to {limits?.max_upload_mb ?? 20} MB
+                {limits ? ` · up to ${limits.max_document_pages} pages` : ""}
+              </span>
             </div>
 
             <label className="field-label" htmlFor="master-id">
@@ -611,14 +665,21 @@ export default function HomePage({
                 />
               </div>
               <div>
-                <label className="field-label" htmlFor="entity-id">
-                  Entity ID
+                <label className="field-label" htmlFor="user-name">
+                  Username
                 </label>
-                <input
-                  id="entity-id"
-                  value={entityId}
-                  onChange={(event) => setEntityId(event.currentTarget.value)}
-                  placeholder="24-character MongoDB ObjectId"
+                <textarea
+                  id="user-name"
+                  className="username-textarea"
+                  value={userName}
+                  onChange={(event) => setUserName(event.currentTarget.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") event.preventDefault();
+                  }}
+                  placeholder="Enter the name of an existing user"
+                  rows={1}
+                  maxLength={100}
+                  autoComplete="off"
                   required
                 />
               </div>
@@ -730,6 +791,45 @@ export default function HomePage({
               </button>
             </div>
           </div>
+          {!hasMatchedMasterResult(selectedRecord) &&
+            (unmatchedDrafts.length > 0 ? (
+              <div className="no-match-banner" role="alert">
+                <div>
+                  <strong>
+                    None of the fields matched the selected document master
+                    {selectedMasterName ? ` \u201c${selectedMasterName}\u201d` : ""}.
+                  </strong>
+                  <span>
+                    Create a master for this type of document, pre-filled with
+                    the fields found in this report.
+                  </span>
+                </div>
+                <button
+                  className="primary-button"
+                  type="button"
+                  onClick={() =>
+                    onCreateMaster?.(
+                      unmatchedDrafts,
+                      selectedRecord.document_file.file_name,
+                    )
+                  }
+                >
+                  Create a master form
+                  <span aria-hidden="true">{"\u2192"}</span>
+                </button>
+              </div>
+            ) : (
+              <div className="no-match-banner no-results-notice" role="status">
+                <div>
+                  <strong>No test results could be read from this document.</strong>
+                  <span>
+                    It may be cropped, blurry or missing the test names, so
+                    nothing was extracted. Upload a clearer or complete copy of
+                    the report.
+                  </span>
+                </div>
+              </div>
+            ))}
           <div className="review-grid">
             <div className="document-preview">
               {isImage ? (
@@ -796,7 +896,10 @@ export default function HomePage({
                 const displayedUnit =
                   field.validation?.updated_value?.updated_unit ?? field.unit;
                 return (
-                  <div className="result-row" key={field.field_code}>
+                  <div
+                    className={`result-row${field.out_of_range ? " result-row-out-of-range" : ""}`}
+                    key={field.field_code}
+                  >
                     <div>
                       <strong>{field.field_name || field.field_code}</strong>
                       {field.field_name &&
@@ -811,6 +914,21 @@ export default function HomePage({
                           title={field.reference_interval || "Not reported"}
                         >
                           Reference: {field.reference_interval || "Not reported"}
+                        </span>
+                      )}
+                      {field.name_inferred && <InferredNameNote />}
+                      {field.page_conflict && (
+                        <span className="judge-note">
+                          Conflicting value on another page
+                          {field.conflicting_values?.length
+                            ? `: ${field.conflicting_values
+                                .map(
+                                  (conflict) =>
+                                    `${String(conflict.value)} (page ${conflict.page_number})`,
+                                )
+                                .join(", ")}`
+                            : ""}
+                          . Check which one is correct.
                         </span>
                       )}
                       {field.judge?.status === "UNAVAILABLE" && (
@@ -848,6 +966,18 @@ export default function HomePage({
                       <span className="result-value">
                         {String(displayedValue ?? "—")}
                         {displayedUnit ? ` ${displayedUnit}` : ""}
+                        {field.out_of_range && (
+                          <span
+                            className="range-flag"
+                            title={`Outside reference range: ${field.reference_interval ?? ""}`}
+                          >
+                            {field.range_direction === "HIGH"
+                              ? "↑ High"
+                              : field.range_direction === "LOW"
+                                ? "↓ Low"
+                                : "Out of range"}
+                          </span>
+                        )}
                       </span>
                     )}
                     {editingFieldCode === field.field_code ? (
@@ -917,6 +1047,7 @@ export default function HomePage({
                             {other.field_code ?? "No field code"} · Page{" "}
                             {other.page_number ?? 1}
                           </small>
+                          {other.name_inferred && <InferredNameNote unmatched />}
                         </div>
                         {other.added_to_master && (
                           <span className="count-pill">Added to master</span>
@@ -927,6 +1058,16 @@ export default function HomePage({
                           <p className="unverified-template-label">
                             Master field template
                           </p>
+                          {hasSuggestions({
+                            suggestedNames: other.suggested_names,
+                            suggestedUnits: other.suggested_units,
+                          }) && (
+                            <p className="suggestion-note">
+                              Recognized names include AI suggestions. Suggested
+                              accepted units appear as grey placeholders: type
+                              them to use them. Review before adding.
+                            </p>
+                          )}
                           <div className="unverified-template">
                             <label>
                               Field code
@@ -982,6 +1123,7 @@ export default function HomePage({
                               Recognized names
                               <input
                                 aria-label={`${other.field_name} recognized names`}
+                                placeholder="Comma-separated names, e.g. Serum Iron, Iron"
                                 value={draft?.recognizedNames.join(", ") ?? ""}
                                 onChange={(event) =>
                                   updateUnverifiedDraft(sourceCode, {
@@ -1015,6 +1157,7 @@ export default function HomePage({
                               Accepted units
                               <input
                                 aria-label={`${other.field_name} accepted units`}
+                                placeholder={acceptedUnitsPlaceholder(other.suggested_units)}
                                 value={draft?.unit?.acceptedUnits.join(", ") ?? ""}
                                 onChange={(event) => {
                                   const acceptedUnits = commaSeparated(

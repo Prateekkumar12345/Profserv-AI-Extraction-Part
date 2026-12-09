@@ -1,0 +1,136 @@
+[
+  {
+    "_id": {
+      "$oid": "6b17ab9d0f88e973ddf9ac19"
+    },
+    "organization_id": {
+      "$oid": "66f100000000000000000001"
+    },
+    "promptId": "66f100000000000000000009",
+    "organization_name": "NutriAI",
+    "documentTypeCategory": "MEDICAL_THYROID_REPORT",
+    "documentName": "Thyroid Report",
+    "fields": [
+      {
+        "fieldCode": "T3_TOTAL",
+        "fieldName": "Total T3",
+        "dataType": "NUMBER",
+        "recognizedNames": [
+          "T3 - Total",
+          "Total T3",
+          "T3"
+        ],
+        "unit": {
+          "standardUnit": "ng/mL",
+          "acceptedUnits": [
+            "ng/ml",
+            "ng/mL"
+          ]
+        }
+      },
+      {
+        "fieldCode": "T4_TOTAL",
+        "fieldName": "Total T4",
+        "dataType": "NUMBER",
+        "recognizedNames": [
+          "T4 -Total",
+          "T4 - Total",
+          "Total T4",
+          "T4"
+        ],
+        "unit": {
+          "standardUnit": "µg/dL",
+          "acceptedUnits": [
+            "ug/dL",
+            "µg/dl",
+            "mcg/dL"
+          ]
+        }
+      },
+      {
+        "fieldCode": "TSH",
+        "fieldName": "Thyroid Stimulating Hormone",
+        "dataType": "NUMBER",
+        "recognizedNames": [
+          "Thyroid stimulating hormone (TSH)",
+          "TSH",
+          "Thyroid Stimulating Hormone"
+        ],
+        "unit": {
+          "standardUnit": "µIU/mL",
+          "acceptedUnits": [
+            "uIU/mL",
+            "µIU/ml",
+            "mIU/L"
+          ]
+        }
+      },
+      {
+        "fieldCode": "HOSPITAL_NAME",
+        "fieldName": "Hospital / Laboratory Name",
+        "dataType": "STRING",
+        "recognizedNames": [
+          "Vema Reddy Diagnostics",
+          "Hospital Name",
+          "Hospital",
+          "Laboratory Name",
+          "Lab Name",
+          "Diagnostic Centre",
+          "Diagnostic Center",
+          "ONE STOP DIAGNOSTIC CENTRE",
+          "Unipath",
+          "Unipath Healthcare",
+          "Unipath Healthcare Pvt. Ltd."
+        ]
+      }
+    ],
+    "additionalExtractionHints": {
+      "investigationHeadingHints": [
+        "Investigation",
+        "Investigations",
+        "Test",
+        "Test Name",
+        "Parameter",
+        "Parameters",
+        "Analyte",
+        "Examination",
+        "Observations"
+      ],
+      "resultHeadingHints": [
+        "Result",
+        "Results",
+        "Value",
+        "Observed Value",
+        "Reported Value",
+        "Reading",
+        "Measured Value"
+      ],
+      "referenceRangeHeadingHints": [
+        "Reference Range",
+        "Reference Interval",
+        "Reference Values",
+        "Biological Reference Interval",
+        "Normal Range",
+        "Normal Reference Range",
+        "Interpretation",
+        "Desirable Level",
+        "Expected Range",
+        "Range"
+      ]
+    },
+    "isActive": true,
+    "isDeleted": false,
+    "createdBy": {
+      "$oid": "66f100000000000000000002"
+    },
+    "createdAt": {
+      "$date": "2026-12-08T07:02:53.247Z"
+    },
+    "updatedBy": {
+      "$oid": "66f100000000000000000002"
+    },
+    "updatedAt": {
+      "$date": "2026-12-08T07:02:53.247Z"
+    }
+  }
+]

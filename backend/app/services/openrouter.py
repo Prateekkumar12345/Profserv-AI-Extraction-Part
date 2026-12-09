@@ -48,6 +48,9 @@ def _normalized_verdict(raw: Any) -> dict[str, Any] | None:
         "observedValue": None if observed is None else str(observed),
         "confidenceScore": score,
         "reason": reason.strip() if isinstance(reason, str) else "",
+        "labelPrinted": (
+            raw["labelPrinted"] if isinstance(raw.get("labelPrinted"), bool) else None
+        ),
     }
 
 
@@ -174,6 +177,10 @@ class OpenRouterClient:
             {"type": "image_url", "image_url": {"url": image_url, "detail": "high"}}
         )
 
+        extra_body: dict[str, Any] = {"usage": {"include": True}}
+        if settings.judge_reasoning_effort:
+            extra_body["reasoning"] = {"effort": settings.judge_reasoning_effort}
+
         verdicts: list[dict[str, Any]] = []
         for attempt in range(2):
             prompt = user_prompt
@@ -197,7 +204,7 @@ class OpenRouterClient:
                     temperature=0,
                     max_tokens=8192,
                     response_format={"type": "json_object"},
-                    extra_body={"usage": {"include": True}},
+                    extra_body=extra_body,
                 )
             except (APIConnectionError, APITimeoutError, APIStatusError) as exc:
                 raise ModelServiceError(

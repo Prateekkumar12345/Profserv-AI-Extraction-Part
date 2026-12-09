@@ -13,10 +13,12 @@ from bson import ObjectId
 from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
+from pymongo.collation import Collation
 from pymongo.database import Database
 from pymongo.errors import PyMongoError
 
 from app.core.config import settings
+from app.core.database import _ordered_master_document
 from app.modules.intake.document_files import (
     IntakeError,
     document_page_count,
@@ -32,6 +34,16 @@ from app.services.extraction_pipeline import (
 )
 from app.services.document_file_store import DocumentFileStore
 from app.services.jobs import get_job, list_jobs, save_job
+from app.services.users import (
+    InvalidUserName,
+    UserNotFound,
+    ensure_user_exists,
+    find_user_entity_id,
+)
+from app.services.reference_range import (
+    field_is_out_of_range,
+    field_range_direction,
+)
 from app.services.pdf_annotator import (
     ANNOTATION_CACHE_VERSION,
     annotate_ai_fields_bytes,
@@ -58,6 +70,55 @@ class MasterFieldsUpdateRequest(BaseModel):
     fields: list[dict[str, Any]]
     updated_by: str
     document_name: str | None = None
+
+
+class MasterCreateRequest(BaseModel):
+    organization_id: str
+    document_name: str
+    document_type_category: str
+    fields: list[dict[str, Any]]
+    created_by: str
+    organization_name: str | None = None
+    prompt_id: str | None = None
+    additional_extraction_hints: dict[str, list[str]] | None = None
+
+
+DEFAULT_PROMPT_ID = "66f100000000000000000009"
+MAX_MASTER_NAME_LENGTH = 100
+DEFAULT_EXTRACTION_HINTS: dict[str, list[str]] = {
+    "investigationHeadingHints": [
+        "Investigation",
+        "Investigations",
+        "Test",
+        "Test Name",
+        "Parameter",
+        "Parameters",
+        "Analyte",
+        "Examination",
+        "Observations",
+    ],
+    "resultHeadingHints": [
+        "Result",
+        "Results",
+        "Value",
+        "Observed Value",
+        "Reported Value",
+        "Reading",
+        "Measured Value",
+    ],
+    "referenceRangeHeadingHints": [
+        "Reference Range",
+        "Reference Interval",
+        "Reference Values",
+        "Biological Reference Interval",
+        "Normal Range",
+        "Normal Reference Range",
+        "Interpretation",
+        "Desirable Level",
+        "Expected Range",
+        "Range",
+    ],
+}
 
 
 class AddUnverifiedFieldRequest(BaseModel):
@@ -198,6 +259,105 @@ def list_masters(request: Request) -> list[dict[str, str]]:
     ]
 
 
+@router.post("/masters", status_code=201)
+def create_master(
+    request: Request,
+    create: MasterCreateRequest,
+) -> dict[str, Any]:
+    database: Database = request.app.state.database
+    organization_object_id = _object_id(create.organization_id, "organization_id")
+    actor_id = _object_id(create.created_by, "created_by")
+    prompt_id = (create.prompt_id or DEFAULT_PROMPT_ID).strip()
+
+    document_name = re.sub(r"\s+", " ", create.document_name).strip()
+    if not document_name or len(document_name) > MAX_MASTER_NAME_LENGTH:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "INVALID_MASTER",
+                "message": (
+                    "document_name is required and must be at most "
+                    f"{MAX_MASTER_NAME_LENGTH} characters."
+                ),
+            },
+        )
+    category = re.sub(
+        r"[^A-Za-z0-9]+", "_", create.document_type_category.strip()
+    ).strip("_").upper()
+    if not category:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "INVALID_MASTER",
+                "message": "document_type_category is required.",
+            },
+        )
+
+    fields = _normalize_master_fields(create.fields)
+
+    hints = (
+        {
+            key: list(dict.fromkeys(item.strip() for item in values if item.strip()))
+            for key, values in create.additional_extraction_hints.items()
+        }
+        if create.additional_extraction_hints is not None
+        else {key: list(values) for key, values in DEFAULT_EXTRACTION_HINTS.items()}
+    )
+
+    duplicate = database.document_masters.find_one(
+        {
+            "organization_id": organization_object_id,
+            "isDeleted": False,
+            "documentName": document_name,
+        },
+        collation=Collation(locale="en", strength=2),
+    )
+    if duplicate is not None:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "DUPLICATE_MASTER",
+                "message": f"A document master named '{document_name}' already exists for this organization.",
+            },
+        )
+
+    organization_name = (create.organization_name or "").strip()
+    if not organization_name:
+        sibling = database.document_masters.find_one(
+            {
+                "organization_id": organization_object_id,
+                "organization_name": {"$type": "string", "$ne": ""},
+            },
+            {"organization_name": 1},
+        )
+        organization_name = sibling["organization_name"] if sibling else ""
+
+    now = datetime.now(timezone.utc)
+    master = {
+        "_id": ObjectId(),
+        "organization_id": organization_object_id,
+        "promptId": prompt_id,
+        "documentTypeCategory": category,
+        "documentName": document_name,
+        "fields": fields,
+        "additionalExtractionHints": hints,
+        "isActive": True,
+        "isDeleted": False,
+        "createdBy": actor_id,
+        "createdAt": now,
+        "updatedBy": actor_id,
+        "updatedAt": now,
+    }
+    if organization_name:
+        master["organization_name"] = organization_name
+
+    created = _ordered_master_document(master)
+    database.document_masters.insert_one(created)
+    response = _json_safe(created)
+    response["id"] = str(created["_id"])
+    return response
+
+
 @router.get("/masters/{master_id}")
 def get_master(master_id: str, request: Request) -> dict[str, Any]:
     database: Database = request.app.state.database
@@ -303,6 +463,8 @@ def list_master_unverified_fields(
                     "value": value,
                     "data_type": str(other.get("data_type") or "STRING").upper(),
                     "recognized_names": other.get("recognized_names") or [],
+                    "suggested_names": other.get("suggested_names") or [],
+                    "suggested_units": other.get("suggested_units") or [],
                     "unit": unit if isinstance(unit, str) else "",
                     "reference_interval": other.get("reference_interval", ""),
                     "page_number": other.get("page_number", 1),
@@ -373,8 +535,9 @@ async def upload_extraction(
     file: UploadFile = File(...),
     organization_id: str = Form(...),
     entity_type: str = Form(...),
-    entity_id: str = Form(...),
     master_id: str = Form(...),
+    user_name: str | None = Form(default=None),
+    entity_id: str | None = Form(default=None),
 ) -> dict[str, str]:
     if not settings.openrouter_api_key or settings.openrouter_api_key.startswith(
         "replace-with-"
@@ -397,8 +560,17 @@ async def upload_extraction(
 
     database: Database = request.app.state.database
     organization_object_id = _object_id(organization_id, "organization_id")
-    entity_object_id = _object_id(entity_id, "entity_id")
     master_object_id = _object_id(master_id, "master_id")
+    normalized_entity_type = entity_type.strip().upper()
+    has_user_name = user_name is not None and bool(user_name.strip())
+    if not has_user_name and entity_id is None:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "INVALID_USER_NAME", "message": "Enter a username."},
+        )
+    given_entity_object_id = (
+        None if has_user_name else _object_id(entity_id or "", "entity_id")
+    )
     master = database.document_masters.find_one(
         {"_id": master_object_id, "isActive": True, "isDeleted": False},
         {"documentTypeCategory": 1},
@@ -411,6 +583,40 @@ async def upload_extraction(
                 "message": "The selected active document master was not found.",
             },
         )
+
+    try:
+        if has_user_name:
+            entity_object_id = find_user_entity_id(
+                database,
+                organization_object_id,
+                normalized_entity_type,
+                user_name or "",
+            )
+        else:
+            entity_object_id = ensure_user_exists(
+                database,
+                organization_object_id,
+                normalized_entity_type,
+                given_entity_object_id,
+            )
+    except InvalidUserName as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "INVALID_USER_NAME", "message": str(exc)},
+        ) from exc
+    except UserNotFound as exc:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "USER_NOT_FOUND", "message": str(exc)},
+        ) from exc
+    except PyMongoError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail={
+                "code": "USER_LOOKUP_FAILED",
+                "message": "The user could not be looked up.",
+            },
+        ) from exc
 
     content = await file.read(settings.max_upload_size_bytes + 1)
     try:
@@ -476,7 +682,7 @@ async def upload_extraction(
             "page_count": page_count,
             "pages_completed": 0,
             "organization_id": str(organization_object_id),
-            "entity_type": entity_type.strip().upper(),
+            "entity_type": normalized_entity_type,
             "entity_id": str(entity_object_id),
             "master_id": str(master_object_id),
             "created_at": now,
@@ -1310,4 +1516,7 @@ def get_extraction(
             record.get("others") or [],
             master,
         )
+    for field in record.get("extracted_field") or []:
+        field["out_of_range"] = field_is_out_of_range(field)
+        field["range_direction"] = field_range_direction(field)
     return _json_safe(record)

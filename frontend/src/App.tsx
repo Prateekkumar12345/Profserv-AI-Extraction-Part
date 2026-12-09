@@ -1,33 +1,65 @@
-import { useState } from "react";
-import type { FormEvent } from "react";
+import { useEffect, useState } from "react";
 
 import HomePage from "./pages/HomePage";
 import MasterDataPage from "./pages/MasterDataPage";
+import type { NewMasterRequest } from "./pages/MasterDataPage";
+import { apiRequest } from "./services/api";
+
+type Organization = {
+  organization_id: string;
+  organization_name: string;
+};
+
+const ORGANIZATION_STORAGE_KEY = "profserv.organizationId";
 
 export default function App() {
   const [section, setSection] = useState<"extraction" | "master-data">(
     "extraction",
   );
   const [masterRefreshToken, setMasterRefreshToken] = useState(0);
+  const [newMasterRequest, setNewMasterRequest] =
+    useState<NewMasterRequest | null>(null);
+  const [organizations, setOrganizations] = useState<Organization[]>([]);
+  const [organizationsLoaded, setOrganizationsLoaded] = useState(false);
   const [organizationId, setOrganizationId] = useState(
-    () => window.localStorage.getItem("profserv.organizationId") ?? "",
+    () => window.localStorage.getItem(ORGANIZATION_STORAGE_KEY) ?? "",
   );
-  const [organizationDraft, setOrganizationDraft] = useState(organizationId);
   const [organizationError, setOrganizationError] = useState("");
 
-  function applyOrganization(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const value = organizationDraft.trim();
-    if (!/^[a-f\d]{24}$/i.test(value)) {
-      setOrganizationError("Enter a valid 24-character MongoDB ObjectId.");
-      return;
-    }
+  useEffect(() => {
+    let cancelled = false;
+    apiRequest<Organization[]>("/organizations")
+      .then((list) => {
+        if (cancelled) return;
+        setOrganizations(list);
+        setOrganizationId((current) =>
+          list.some((organization) => organization.organization_id === current)
+            ? current
+            : (list[0]?.organization_id ?? ""),
+        );
+        setOrganizationError("");
+      })
+      .catch((requestError: unknown) => {
+        if (cancelled) return;
+        setOrganizationError(
+          requestError instanceof Error
+            ? requestError.message
+            : "Could not load organizations.",
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setOrganizationsLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-    window.localStorage.setItem("profserv.organizationId", value);
-    setOrganizationId(value);
-    setOrganizationDraft(value);
-    setOrganizationError("");
-  }
+  useEffect(() => {
+    if (organizationId) {
+      window.localStorage.setItem(ORGANIZATION_STORAGE_KEY, organizationId);
+    }
+  }, [organizationId]);
 
   return (
     <div className="app-shell">
@@ -76,41 +108,47 @@ export default function App() {
             <span>Set once for extraction and master data.</span>
           </div>
         </div>
-        <form className="organization-form" onSubmit={applyOrganization}>
-          <label htmlFor="workspace-organization-id">Organization ID</label>
-          <div className="organization-input-row">
-            <input
-              id="workspace-organization-id"
-              value={organizationDraft}
-              onChange={(event) => {
-                setOrganizationDraft(event.currentTarget.value);
-                setOrganizationError("");
-              }}
-              placeholder="24-character MongoDB ObjectId"
-              aria-describedby={
-                organizationError ? "organization-error" : "organization-help"
-              }
-            />
-            <button
-              className="organization-apply-button"
-              type="submit"
-              disabled={organizationDraft.trim() === organizationId}
-            >
-              Apply
-            </button>
-          </div>
+        <div className="organization-form">
+          <label htmlFor="workspace-organization">Organization</label>
+          <select
+            id="workspace-organization"
+            value={organizationId}
+            onChange={(event) => setOrganizationId(event.currentTarget.value)}
+            disabled={organizations.length === 0}
+            aria-describedby={
+              organizationError ? "organization-error" : "organization-help"
+            }
+          >
+            {organizations.length === 0 && (
+              <option value="">
+                {organizationsLoaded
+                  ? "No organizations found"
+                  : "Loading organizations…"}
+              </option>
+            )}
+            {organizations.map((organization) => (
+              <option
+                key={organization.organization_id}
+                value={organization.organization_id}
+              >
+                {organization.organization_name}
+              </option>
+            ))}
+          </select>
           {organizationError ? (
             <span className="organization-error" id="organization-error">
               {organizationError}
             </span>
           ) : (
-            <span className="organization-help" id="organization-help">
-              {organizationId
-                ? `Active · ${organizationId}`
-                : "Required to view organization records"}
-            </span>
+            organizationsLoaded &&
+            organizations.length === 0 && (
+              <span className="organization-help" id="organization-help">
+                Add an active document master with an organization to get
+                started.
+              </span>
+            )
           )}
-        </form>
+        </div>
       </section>
       <main className="app-main">
         <div
@@ -122,6 +160,15 @@ export default function App() {
             onMasterUpdated={() =>
               setMasterRefreshToken((current) => current + 1)
             }
+            onCreateMaster={(fields, sourceName) => {
+              setNewMasterRequest((current) => ({
+                id: (current?.id ?? 0) + 1,
+                fields,
+                sourceName,
+              }));
+              setSection("master-data");
+              window.scrollTo({ top: 0 });
+            }}
           />
         </div>
         <div
@@ -130,6 +177,12 @@ export default function App() {
         >
           <MasterDataPage
             organizationId={organizationId}
+            organizationName={
+              organizations.find(
+                (organization) => organization.organization_id === organizationId,
+              )?.organization_name ?? ""
+            }
+            newMasterRequest={newMasterRequest}
             refreshToken={masterRefreshToken}
           />
         </div>

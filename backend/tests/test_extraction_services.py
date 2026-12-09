@@ -265,6 +265,9 @@ def test_unverified_fields_keep_master_addition_details() -> None:
             "page_number": 2,
             "confidence": 0.94,
             "added_to_master": False,
+            "label_in_source": False,
+            "suggested_names": [],
+            "suggested_units": [],
         }
     ]
 
@@ -460,6 +463,84 @@ def test_record_fields_keep_reference_ranges_and_drop_verified_duplicates() -> N
     assert extracted[0]["reference_interval"] == "Normal: 4.0 - 5.6 %"
     assert [field["field_code"] for field in others] == [
         "FASTING_PLASMA_GLUCOSE"
+    ]
+
+
+_ALBUMIN_MASTER = {
+    "fields": [
+        {
+            "fieldCode": "ALBUMIN",
+            "fieldName": "Albumin",
+            "dataType": "NUMBER",
+            "recognizedNames": ["Albumin"],
+            "unit": {"standardUnit": "g/dL", "acceptedUnits": []},
+        }
+    ]
+}
+
+
+def _albumin_page(page_number, value, source_text, unit="g/dL"):
+    return (
+        {
+            "ALBUMIN": (
+                {
+                    "fieldCode": "ALBUMIN",
+                    "value": value,
+                    "unit": unit,
+                    "sourceText": source_text,
+                },
+                True,
+                0.5,
+            )
+        },
+        page_number,
+        0.5,
+    )
+
+
+def test_failed_candidate_on_another_page_does_not_override_a_valid_field() -> None:
+    pages = [
+        _albumin_page(6, 4.2, "Albumin 4.2 g/dL"),
+        _albumin_page(20, "Negative", "Urine Protein (Albumin) Negative", unit=""),
+    ]
+
+    extracted, _ = _build_record_fields(pages, _ALBUMIN_MASTER)
+
+    assert len(extracted) == 1
+    assert extracted[0]["extracted_value"] == 4.2
+    assert extracted[0]["page_number"] == 6
+    assert extracted[0]["validation"]["current_status"] == "VALID"
+    assert "page_conflict" not in extracted[0]
+
+
+def test_valid_candidate_replaces_an_earlier_failed_one() -> None:
+    pages = [
+        _albumin_page(2, "Negative", "Urine Protein (Albumin) Negative", unit=""),
+        _albumin_page(6, 4.2, "Albumin 4.2 g/dL"),
+    ]
+
+    extracted, _ = _build_record_fields(pages, _ALBUMIN_MASTER)
+
+    assert extracted[0]["extracted_value"] == 4.2
+    assert extracted[0]["validation"]["current_status"] == "VALID"
+
+
+def test_two_valid_readings_with_different_values_record_where_they_conflict() -> None:
+    pages = [
+        _albumin_page(6, 4.2, "Albumin 4.2 g/dL"),
+        _albumin_page(9, 3.9, "Albumin 3.9 g/dL"),
+        _albumin_page(12, 4.2, "Albumin 4.2 g/dL"),
+        _albumin_page(14, 5.0, "Albumin 5.0 g/dL"),
+    ]
+
+    extracted, _ = _build_record_fields(pages, _ALBUMIN_MASTER)
+
+    assert extracted[0]["extracted_value"] == 4.2
+    assert extracted[0]["validation"]["current_status"] == "INVALID"
+    assert extracted[0]["page_conflict"] is True
+    assert extracted[0]["conflicting_values"] == [
+        {"page_number": 9, "value": 3.9},
+        {"page_number": 14, "value": 5.0},
     ]
 
 

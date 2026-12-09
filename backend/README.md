@@ -19,6 +19,9 @@ for another organization:
 mongoimport --uri "<your MongoDB URI>" --db ProfServ --collection document_masters --mode=upsert --upsertFields=_id --jsonArray --file .\data\medical_blood_report_master.json
 ```
 
+The `MEDICAL_THYROID_REPORT` master (T3, T4, TSH and the lab name) is in
+`data/medical_thyroid_report_master.json` and imports the same way.
+
 For a non-default database, replace `ProfServ` with the configured database
 name. The service reads the master from MongoDB when each extraction starts.
 
@@ -44,14 +47,16 @@ name. The service reads the master from MongoDB when each extraction starts.
 Validated original uploads are stored in MongoDB GridFS in the bucket selected
 by `GRIDFS_BUCKET_NAME` (default `document_files`). The worker downloads a
 temporary processing copy; saved records retain the GridFS file ID, and
-`/extractions/{id}/file` serves that original. PDF reviews use
-`/extractions/{id}/annotated-pdf`, which compares numeric results with their
-captured reference intervals and highlights the full text row for out-of-range
-values. It falls
-back to page matches when the result-column heuristic misses and regenerates
-cached annotations when the annotator changes. The original reference interval
-text is retained for review. Results without a usable interval, or values not
-present in the PDF text layer, are not circled by text-based annotation.
+`/extractions/{id}/file` serves that original, and the review screen previews
+that unmodified file. Numeric results outside their captured reference interval
+are flagged in the extracted-field list instead: `GET /extractions/{id}` adds a
+computed `out_of_range` boolean and a `range_direction` (`HIGH`, `LOW`, or null
+when it can't be told) to each field (using the reviewer's edited value when
+there is one, and never stored), and the UI softly highlights the complete row
+with a small High/Low tag.
+Results without a usable interval are never flagged. The older
+`/extractions/{id}/annotated-pdf` endpoint, which draws the same highlights onto
+the PDF, is still available but the UI no longer uses it.
 Older records with `local://` file URLs remain readable from `local_data/uploads`.
 
 Recent extraction job state is stored in the `extraction_jobs` collection in
@@ -70,7 +75,10 @@ On startup, existing documents in `document_masters` are reordered so their
 identifier fields appear first and audit fields appear last. The master seed
 uses the same field order.
 The separate Master data workspace lets users search, add, view and edit active
-master fields. Unmatched fields in a review show an editable master-field
+master fields, and create a new master from scratch (`POST /api/v1/masters`:
+organization, document name, document type category, at least one field and the
+creator's user ID; names must be unique per organization, and the standard
+heading hints are applied unless custom ones are sent). Unmatched fields in a review show an editable master-field
 template (code, name, data type, recognized names and units); the reviewed
 definition is saved when the field is promoted into the master and extraction.
 All `local_data` content is gitignored.
@@ -90,14 +98,66 @@ different family than the extractor.
   value, a 0-100 score and a one-sentence reason.
 - The field is `VALID` only when evidence is found, the mapping is correct and
   the value matches (a unit mismatch is reported but does not change the
-  status, as before). A field with conflicting values on different pages stays
-  `INVALID`. The judge's score becomes `confidence` (capped at 0.49 for
+  status, as before). A field stays `INVALID` when two readings that each passed
+  validation disagree across pages (the other pages and values are kept in
+  `conflicting_values`); a reading that failed validation, such as the word
+  "Negative" for a numeric field, never overrides a good one. The judge's score becomes `confidence` (capped at 0.49 for
   `INVALID` fields), and the full verdict is stored under `judge` on the field.
+- The judge also answers `labelPrinted`: whether the test's name is actually
+  printed on the page, as opposed to being worked out from the value, unit,
+  reference-range wording or the master list (for example a cropped photo with
+  the name column cut off). When it says no, the field gets `name_inferred: true`
+  and the UI shows an "AI-inferred name" note so the reviewer cross-checks the
+  document. The judge also receives the unmatched (`others`) fields for this one
+  question; their confidence and status never change. If the judge gave no
+  answer, the check falls back to whether a recognized name appears in the text
+  the extractor quoted. Letterhead-style fields (plain text, no unit) are not
+  flagged.
+- The judge model's reasoning is capped by `JUDGE_REASONING_EFFORT` (default
+  `low`). A thinking model at its default effort can use the whole token budget
+  and return nothing on dense pages.
 - If a judge call fails or omits a field, the field keeps the pipeline's own
   confidence and status and gets `judge.status = "UNAVAILABLE"`.
 - Judge calls appear in the usage ledger with `read_type = "judge"` and the
   judge model, and count towards each upload's cost. Only `extracted_field`
   entries are judged, not `others` or `document_details`.
+
+## Page limit
+
+Documents may have at most `MAX_DOCUMENT_PAGES` pages (default 75). The page
+count is the first intake check, so a longer PDF or DOCX is rejected at upload
+with `422 TOO_MANY_PAGES` before anything is stored or sent to a model. The
+extraction job checks the stored page count again before it reads the file or
+calls any model, so nothing over the limit is ever extracted. `GET /api/v1/limits`
+returns the active limits, and the upload box shows them.
+
+## Suggestions for unmatched fields
+
+For every unmatched (`others`) field the extractor also returns `suggestedNames`
+(other names laboratories use for the same test) and `suggestedUnits` (other
+spellings of the unit it saw). They are stored as `suggested_names` and
+`suggested_units`, separate from `recognized_names` so they never affect the
+duplicate filtering. Suggestions containing a comma are dropped (the UI lists
+names comma-separated). Unit suggestions are kept only when code confirms they
+are the same unit written differently (case, µ/`u`/`mc`, `gm`/`g`), so a
+different unit such as ng/dL for ng/mL is dropped.
+
+In the Master field template the recognized names are pre-filled with the
+suggested names. Suggested accepted units are shown only as a grey placeholder
+in the Accepted units box, so just what the reviewer types is saved.
+
+If the model returns a placeholder such as `"unverified"` as an unmatched field's
+code, a code is derived from its name so several unmatched fields on a page are
+no longer collapsed into one.
+
+## Users
+
+An extraction must belong to an existing user in the `Users` collection. The
+upload takes `user_name` (or `entity_id`) and looks the user up by organization
+and entity type, ignoring case and extra spaces, among active, non-deleted users.
+Nothing is created: an unknown name returns `404 USER_NOT_FOUND` before the file
+is read, stored or sent to a model. Users have to be added to the `Users`
+collection separately.
 
 ## Current local-development limits
 
